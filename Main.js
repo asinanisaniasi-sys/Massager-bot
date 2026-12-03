@@ -79,6 +79,45 @@ function validateStartupConfig() {
   return true;
 }
 
+const diagnosedSockets = new WeakSet();
+
+function attachMqttDiagnostics(api, logFn) {
+  const client = api && api.ctx && api.ctx.mqttClient;
+  if (!client || typeof client.on !== "function" || diagnosedSockets.has(client)) {
+    return false;
+  }
+
+  diagnosedSockets.add(client);
+  client.on("message", (topic, message) => {
+    try {
+      if (
+        topic === "/thread_typing" ||
+        topic === "/orca_typing_notifications" ||
+        topic === "/orca_presence"
+      ) {
+        return;
+      }
+
+      const raw = Buffer.isBuffer(message) ? message.toString("utf8") : String(message || "");
+      if (topic === "/t_ms") {
+        let parsed = null;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (_) {}
+
+        if (parsed && Array.isArray(parsed.deltas) && parsed.deltas.length > 0) {
+          const classes = parsed.deltas.map((d) => (d && d.class) || "unknown").join(",");
+          logFn(`topic=/t_ms, deltas=[${classes}]`, "[ MQTT RAW ]");
+        }
+        return;
+      }
+
+      logFn(`topic=${topic}, bytes=${Buffer.byteLength(raw, "utf8")}`, "[ MQTT RAW ]");
+    } catch (_) {}
+  });
+  return true;
+}
+
 function startBot() {
   console.log(
     chalk.cyan.bold("\n=== Saidul Messenger Personal Inbox Bot (sahu-fca + Gemini) ===\n")
@@ -111,6 +150,8 @@ function startBot() {
     });
 
     api.listenMqtt((listenErr, event) => {
+      attachMqttDiagnostics(api, logger);
+
       if (listenErr) {
         logger("MQTT listen error: " + logger.redactSecrets(listenErr), "error");
         return;
@@ -164,5 +205,6 @@ if (require.main === module) {
 module.exports = {
   loadConfig,
   validateStartupConfig,
+  attachMqttDiagnostics,
   startBot
 };
