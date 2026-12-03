@@ -1,0 +1,26 @@
+node_modules/
+nodemodules/
+
+# Sensitive Facebook session & local runtime config files (NEVER commit)
+appstate.json
+appstate*.json
+appstate*.json.*
+appstate.json.bak
+appstate.json.tmp
+*.appstate.json
+config.json
+SahuFcaConfig.json
+config.json.temp
+config.temp
+.env
+.env.*
+!.env.example
+
+.bot.pid
+*.log
+npm-debug.log*
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,33 @@
+{
+  "name": "saidul-messenger-inbox-bot",
+  "version": "1.0.0",
+  "description": "Facebook Messenger personal inbox bot by Saidul powered by sahu-fca and Gemini API (Bangla responses)",
+  "main": "Main.js",
+  "author": "Saidul",
+  "engines": {
+    "node": ">=22.0.0 <23.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "start": "node Saidul.js",
+    "bot": "node Main.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check Saidul.js Main.js includes/listen.js includes/handle/handleInboxMessage.js includes/services/gemini.js includes/login/appState.js includes/login/fcaAdapter.js includes/login/login.js includes/login/loginMonitor.js includes/login/loginValidator.js utils/log.js utils/console.js"
+  },
+  "keywords": [
+    "messenger",
+    "facebook",
+    "sahu-fca",
+    "gemini",
+    "chatbot",
+    "inbox-bot",
+    "bangla"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "dotenv": "^16.4.5",
+    "moment-timezone": "^0.5.45",
+    "sahu-fca": "^13.0.0"
+  }
+}

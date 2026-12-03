@@ -1,0 +1,32 @@
+{
+  "BOTNAME": "SAIDUL INBOX BOT",
+  "Author": "Saidul",
+  "version": "1.0.0",
+  "APPSTATEPATH": "appstate.json",
+  "GEMINI": {
+    "defaultModel": "gemini-3.5-flash-lite",
+    "timeoutMs": 30000,
+    "temperature": 0.4,
+    "errorMessage": "দুঃখিত, এই মুহূর্তে উত্তর তৈরি করতে সমস্যা হচ্ছে। অনুগ্রহ করে একটু পরে আবার চেষ্টা করুন।"
+  },
+  "FCAOption": {
+    "selfListen": false,
+    "listenEvents": true,
+    "autoReconnect": true,
+    "online": true,
+    "autoMarkDelivery": false,
+    "autoMarkRead": false,
+    "enableTypingIndicator": true,
+    "typingDuration": 1200
+  },
+  "Login": {
+    "autoRetryLogin": true,
+    "maxLoginRetries": 100,
+    "reconnectOnListenError": true,
+    "maxReconnectAttempts": 100,
+    "reconnectBaseDelay": 3000,
+    "reconnectMaxDelay": 30000,
+    "persistAppState": true,
+    "backupAppState": true
+  }
+}
