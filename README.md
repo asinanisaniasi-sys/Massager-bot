@@ -1,12 +1,13 @@
-# Saidul Messenger Inbox Bot (`sahu-fca` + Gemini)
+# Saidul Messenger Inbox & Group Bot (`sahu-fca` + Gemini)
 
-**Saidul** নির্মিত একটি **Facebook Messenger Personal Inbox Bot**। এটি শুধুমাত্র ব্যক্তিগত (১-অন-১) ইনবক্সে আসা টেক্সট মেসেজের উত্তর **Gemini API** থেকে সংগ্রহ করে **বাংলায়** পাঠায় এবং গ্রুপ মেসেজসহ অপ্রয়োজনীয় ইভেন্ট উপেক্ষা করে।
+**Saidul** নির্মিত একটি **Facebook Messenger Inbox & Group Bot**। এটি ব্যক্তিগত (১-অন-১) ইনবক্স এবং গ্রুপ চ্যাটে আসা টেক্সট মেসেজের উত্তর **Gemini API** থেকে সংগ্রহ করে **বাংলায়** পাঠায়।
 
 ---
 
 ## প্রধান ফিচারসমূহ
 
-1. **ইনবক্স-অনলি উত্তর**: শুধুমাত্র Facebook Messenger-এর ব্যক্তিগত ইনবক্সে আসা টেক্সট মেসেজের উত্তর দেয়; গ্রুপ মেসেজ (`isGroup === true` বা ২ জনের বেশি অংশগ্রহণকারী) সম্পূর্ণ উপেক্ষা করে।
+1. **ইনবক্স ও গ্রুপ সাপোর্ট**: ব্যক্তিগত (১-অন-১) ইনবক্স এবং Messenger গ্রুপ চ্যাট—উভয় জায়গায় আসা টেক্সট মেসেজের উত্তর দেয় (`allowInbox` ও `allowGroup` কনফিগারেশন বা `ALLOW_INBOX`/`ALLOW_GROUP` দিয়ে আলাদাভাবে অন/অফ করা যায়)।
+   - *নোট:* নতুন Facebook অ্যাকাউন্টের ১-অন-১ ইনবক্স চ্যাট অনেক সময় **End-to-End Encrypted (E2EE)** থাকে, যা `sahu-fca` পড়তে পারে না; তবে সাধারণ (নন-E2EE) গ্রুপ চ্যাটগুলোতে `sahu-fca` স্বাভাবিকভাবে মেসেজ পায় ও উত্তর দেয়।
 2. **`sahu-fca` ইন্টিগ্রেশন**: Messenger সংযোগ, রিয়েল-টাইম MQTT লিসেনার এবং অটো-রিকানেকশনের জন্য `sahu-fca` ব্যবহার করে।
 3. **Lemur Browser `appstate` সাপোর্ট**: Lemur Browser-এর বিশ্বস্ত extension (যেমন: C3C FBState Utility বা Cookie-Editor) থেকে export করা FCA-compatible `appstate.json` (`{ key, value }` বা `{ name, value }` বা `{ cookies: [...] }` ফরম্যাট) দিয়ে লগইন করে।
 4. **Gemini API ও মডেল কনফিগারেশন**:

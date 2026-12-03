@@ -52,7 +52,18 @@ test("normalized sahu-fca api delivers personal inbox message through listener t
     isGroup: false
   });
 
-  assert.equal(sent.length, 1);
+  await registeredCallback(null, {
+    type: "message",
+    senderID: "100011223344",
+    threadID: "998877665544",
+    messageID: "mid_grp_1",
+    body: "Group hi",
+    isGroup: true
+  });
+
+  assert.equal(sent.length, 2);
   assert.equal(sent[0].threadID, "100011223344");
   assert.equal(sent[0].body, "হ্যালো! আপনার প্রশ্ন: Hi");
+  assert.equal(sent[1].threadID, "998877665544");
+  assert.equal(sent[1].body, "হ্যালো! আপনার প্রশ্ন: Group hi");
 });

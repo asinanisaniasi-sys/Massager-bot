@@ -2,12 +2,31 @@ const EventEmitter = require("node:events");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { loadConfig, validateStartupConfig, attachMqttDiagnostics, logStartupDiagnostics } = require("../Main");
+const { loadConfig, validateStartupConfig, attachMqttDiagnostics, logStartupDiagnostics, getChatModeFlags } = require("../Main");
 
 test("loadConfig loads defaults from config.example.json when config.json is absent", () => {
   const cfg = loadConfig();
   assert.equal(cfg.GEMINI.defaultModel, "gemini-3.5-flash-lite");
   assert.equal(cfg.FCAOption.selfListen, false);
+  assert.equal(cfg.allowInbox, true);
+  assert.equal(cfg.allowGroup, true);
+});
+
+test("getChatModeFlags allows env overrides over config", () => {
+  const prevInbox = process.env.ALLOW_INBOX;
+  const prevGroup = process.env.ALLOW_GROUP;
+  process.env.ALLOW_INBOX = "false";
+  process.env.ALLOW_GROUP = "true";
+  try {
+    const flags = getChatModeFlags({ allowInbox: true, allowGroup: false });
+    assert.equal(flags.allowInbox, false);
+    assert.equal(flags.allowGroup, true);
+  } finally {
+    if (prevInbox === undefined) delete process.env.ALLOW_INBOX;
+    else process.env.ALLOW_INBOX = prevInbox;
+    if (prevGroup === undefined) delete process.env.ALLOW_GROUP;
+    else process.env.ALLOW_GROUP = prevGroup;
+  }
 });
 
 test("validateStartupConfig fails safely when GEMINI_API_KEY is missing", () => {

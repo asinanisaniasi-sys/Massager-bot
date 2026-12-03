@@ -154,9 +154,28 @@ async function logStartupDiagnostics(api, logFn) {
   );
 }
 
+function parseBooleanEnv(envName, fallback) {
+  const raw = process.env[envName];
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const normalized = raw.trim().toLowerCase();
+    if (["true", "1", "yes", "on"].includes(normalized)) return true;
+    if (["false", "0", "no", "off"].includes(normalized)) return false;
+  }
+  return fallback;
+}
+
+function getChatModeFlags(cfg = global.config || {}) {
+  const configInbox = typeof cfg.allowInbox === "boolean" ? cfg.allowInbox : true;
+  const configGroup = typeof cfg.allowGroup === "boolean" ? cfg.allowGroup : true;
+  return {
+    allowInbox: parseBooleanEnv("ALLOW_INBOX", configInbox),
+    allowGroup: parseBooleanEnv("ALLOW_GROUP", configGroup)
+  };
+}
+
 function startBot() {
   console.log(
-    chalk.cyan.bold("\n=== Saidul Messenger Personal Inbox Bot (sahu-fca + Gemini) ===\n")
+    chalk.cyan.bold("\n=== Saidul Messenger Inbox & Group Bot (sahu-fca + Gemini) ===\n")
   );
 
   if (!validateStartupConfig()) {
@@ -176,13 +195,18 @@ function startBot() {
 
     const currentUserID =
       typeof api.getCurrentUserID === "function" ? api.getCurrentUserID() : "Unknown";
+    const { allowInbox, allowGroup } = getChatModeFlags(global.config);
     logger.loader(`Messenger connected (Bot User ID: ${currentUserID})`);
-    logger.loader("Inbox-only mode active: group messages, self messages, duplicates, and empty messages are ignored.");
+    logger.loader(
+      `Chat modes -> Inbox: ${allowInbox ? "ON" : "OFF"}, Group: ${allowGroup ? "ON" : "OFF"} (self, duplicate, and empty messages are ignored)`
+    );
 
     const handleEvent = createListener({
       api,
       consoleLogger,
-      logger
+      logger,
+      allowInbox,
+      allowGroup
     });
 
     const diagAttachTimer = setInterval(() => {
@@ -207,7 +231,7 @@ function startBot() {
       if (!event) return;
 
       if (event.type === "ready") {
-        logger.loader("MQTT stream ready and listening for personal inbox messages.");
+        logger.loader("MQTT stream ready and listening for inbox and group messages.");
         return;
       }
 
@@ -255,5 +279,6 @@ module.exports = {
   validateStartupConfig,
   attachMqttDiagnostics,
   logStartupDiagnostics,
+  getChatModeFlags,
   startBot
 };

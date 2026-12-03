@@ -24,13 +24,15 @@ function init(name) {
 function log({
   threadID = "Unknown",
   senderID = "Unknown",
-  content = ""
+  content = "",
+  isGroup = false
 } = {}) {
   const time = moment.tz("Asia/Dhaka").format("LLLL");
   const preview = String(content).slice(0, 120);
+  const label = isGroup ? "Group Thread ID" : "Inbox Thread ID";
 
   console.log(
-    chalk.hex("#" + randomColor())(`[💬]→ Inbox Thread ID: ${threadID}`) +
+    chalk.hex("#" + randomColor())(`[💬]→ ${label}: ${threadID}`) +
       "\n" +
       chalk.hex("#" + randomColor())(`[📝]→ Sender ID: ${senderID}`) +
       "\n" +

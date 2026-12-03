@@ -87,17 +87,38 @@ function sendMessageAsync(api, message, threadID, replyToMessageID) {
   });
 }
 
+function resolveBooleanFlag(explicitValue, envName, configKey, fallback = true) {
+  if (typeof explicitValue === "boolean") return explicitValue;
+
+  const envVal = process.env[envName];
+  if (typeof envVal === "string" && envVal.trim() !== "") {
+    const normalized = envVal.trim().toLowerCase();
+    if (["true", "1", "yes", "on"].includes(normalized)) return true;
+    if (["false", "0", "no", "off"].includes(normalized)) return false;
+  }
+
+  if (global.config && typeof global.config[configKey] === "boolean") {
+    return global.config[configKey];
+  }
+
+  return fallback;
+}
+
 function createInboxMessageHandler({
   api,
   geminiService = defaultGeminiService,
   consoleLogger = defaultConsoleLogger,
   logger = defaultLogger,
   dedupeTtlMs = DEFAULT_DEDUPE_TTL_MS,
-  dedupeMaxSize = DEFAULT_DEDUPE_MAX_SIZE
+  dedupeMaxSize = DEFAULT_DEDUPE_MAX_SIZE,
+  allowGroup,
+  allowInbox
 } = {}) {
   const processedMessageIDs = new Map();
   const threadQueues = new Map();
   let lastSweepAt = Date.now();
+  const groupEnabled = resolveBooleanFlag(allowGroup, "ALLOW_GROUP", "allowGroup", true);
+  const inboxEnabled = resolveBooleanFlag(allowInbox, "ALLOW_INBOX", "allowInbox", true);
 
   function getMessageDedupeKey(event) {
     if (event && event.messageID) return "msg|" + String(event.messageID);
@@ -166,8 +187,12 @@ function createInboxMessageHandler({
       return { ignored: true, reason: "self" };
     }
 
-    if (isGroupMessage(event)) {
+    const groupMsg = isGroupMessage(event);
+    if (groupMsg && !groupEnabled) {
       return { ignored: true, reason: "group" };
+    }
+    if (!groupMsg && !inboxEnabled) {
+      return { ignored: true, reason: "inbox_disabled" };
     }
 
     const bodyText = typeof event.body === "string" ? event.body.trim() : "";
@@ -196,7 +221,8 @@ function createInboxMessageHandler({
         consoleLogger.log({
           threadID,
           senderID,
-          content: bodyText
+          content: bodyText,
+          isGroup: groupMsg
         });
       }
 
@@ -216,10 +242,11 @@ function createInboxMessageHandler({
         }
 
         if (typeof logger === "function") {
-          logger(`Reply sent to inbox thread ${threadID} (${chunks.length} chunk(s)).`, "[ REPLY ]");
+          const scopeLabel = groupMsg ? "group" : "inbox";
+          logger(`Reply sent to ${scopeLabel} thread ${threadID} (${chunks.length} chunk(s)).`, "[ REPLY ]");
         }
 
-        return { ok: true, threadID, reply: replyText };
+        return { ok: true, threadID, isGroup: groupMsg, reply: replyText };
       } catch (err) {
         const errMsg = err && err.message ? err.message : String(err);
         if (typeof logger === "function") {

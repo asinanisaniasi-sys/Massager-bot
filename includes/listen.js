@@ -35,13 +35,17 @@ module.exports = function createListener({
   consoleLogger,
   logger,
   dedupeTtlMs = EVENT_DEDUPE_TTL,
-  dedupeMaxSize = EVENT_DEDUPE_MAX
+  dedupeMaxSize = EVENT_DEDUPE_MAX,
+  allowGroup,
+  allowInbox
 } = {}) {
   const handleInboxMessage = createInboxMessageHandler({
     api,
     geminiService,
     consoleLogger,
-    logger
+    logger,
+    allowGroup,
+    allowInbox
   });
 
   const processedEventIDs = new Map();
