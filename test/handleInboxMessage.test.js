@@ -298,7 +298,8 @@ test("sends simple Bengali error message when Gemini API fails and keeps queue h
   assert.equal(api.sent.length, 2);
   assert.match(api.sent[0].body, /দুঃখিত/);
   assert.equal(api.sent[1].body, "পরের উত্তর সফল হয়েছে।");
-  assert.equal(errors.length, 1);
+  assert.equal(errors.filter((e) => e.type === "error").length, 1);
+  assert.equal(errors.filter((e) => e.type === "[ REPLY ]").length, 1);
 });
 
 test("splits overly long responses into sequential chunks", async () => {

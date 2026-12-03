@@ -12,6 +12,7 @@
   "FCAOption": {
     "selfListen": false,
     "listenEvents": true,
+    "emitReady": true,
     "autoReconnect": true,
     "online": true,
     "autoMarkDelivery": false,

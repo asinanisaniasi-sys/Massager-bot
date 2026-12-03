@@ -215,6 +215,10 @@ function createInboxMessageHandler({
           );
         }
 
+        if (typeof logger === "function") {
+          logger(`Reply sent to inbox thread ${threadID} (${chunks.length} chunk(s)).`, "[ REPLY ]");
+        }
+
         return { ok: true, threadID, reply: replyText };
       } catch (err) {
         const errMsg = err && err.message ? err.message : String(err);
