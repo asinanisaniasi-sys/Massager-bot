@@ -2,7 +2,7 @@ const EventEmitter = require("node:events");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { loadConfig, validateStartupConfig, attachMqttDiagnostics } = require("../Main");
+const { loadConfig, validateStartupConfig, attachMqttDiagnostics, logStartupDiagnostics } = require("../Main");
 
 test("loadConfig loads defaults from config.example.json when config.json is absent", () => {
   const cfg = loadConfig();
@@ -44,4 +44,34 @@ test("attachMqttDiagnostics logs topic and delta classes without leaking message
   assert.equal(logs[0].msg.includes("secret-text"), false);
   assert.match(logs[1].msg, /topic=\/ls_resp, bytes=17/);
   assert.equal(logs[1].msg.includes("encrypted-payload"), false);
+});
+
+test("logStartupDiagnostics logs non-sensitive connection and thread request counts", async () => {
+  const logs = [];
+  const api = {
+    ctx: {
+      _listeningActive: true,
+      lastSeqId: "12345",
+      mqttClient: { connected: true }
+    },
+    async getThreadList(limit, timestamp, tags) {
+      if (tags.includes("INBOX")) {
+        return [{ threadID: "t1", unreadCount: 2, snippet: "private-msg" }];
+      }
+      if (tags.includes("PENDING")) {
+        return [{ threadID: "p1" }, { threadID: "p2" }];
+      }
+      return [];
+    }
+  };
+
+  await logStartupDiagnostics(api, (msg, tag) => logs.push({ msg, tag }));
+
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].tag, "[ STATUS ]");
+  assert.match(
+    logs[0].msg,
+    /listeningActive=true, hasSeqId=true, mqttConnected=true, inbox=1 \(unread=1\), messageRequests=2/
+  );
+  assert.equal(logs[0].msg.includes("private-msg"), false);
 });

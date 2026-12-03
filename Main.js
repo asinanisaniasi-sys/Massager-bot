@@ -118,6 +118,42 @@ function attachMqttDiagnostics(api, logFn) {
   return true;
 }
 
+async function logStartupDiagnostics(api, logFn) {
+  const ctx = api && api.ctx;
+  const mqttConnected = Boolean(ctx && ctx.mqttClient && ctx.mqttClient.connected);
+  const hasSeqId = Boolean(ctx && ctx.lastSeqId);
+  const listeningActive = Boolean(ctx && ctx._listeningActive);
+
+  let inboxSummary = "unavailable";
+  let pendingSummary = "unavailable";
+
+  if (api && typeof api.getThreadList === "function") {
+    try {
+      const inbox = await api.getThreadList(5, null, ["INBOX"]);
+      if (Array.isArray(inbox)) {
+        const unread = inbox.filter((t) => Number(t && t.unreadCount) > 0).length;
+        inboxSummary = `${inbox.length} (unread=${unread})`;
+      }
+    } catch (err) {
+      inboxSummary = `err(${err && err.message ? err.message : "failed"})`;
+    }
+
+    try {
+      const pending = await api.getThreadList(5, null, ["PENDING"]);
+      if (Array.isArray(pending)) {
+        pendingSummary = String(pending.length);
+      }
+    } catch (err) {
+      pendingSummary = `err(${err && err.message ? err.message : "failed"})`;
+    }
+  }
+
+  logFn(
+    `listeningActive=${listeningActive}, hasSeqId=${hasSeqId}, mqttConnected=${mqttConnected}, inbox=${inboxSummary}, messageRequests=${pendingSummary}`,
+    "[ STATUS ]"
+  );
+}
+
 function startBot() {
   console.log(
     chalk.cyan.bold("\n=== Saidul Messenger Personal Inbox Bot (sahu-fca + Gemini) ===\n")
@@ -148,6 +184,18 @@ function startBot() {
       consoleLogger,
       logger
     });
+
+    const diagAttachTimer = setInterval(() => {
+      if (attachMqttDiagnostics(api, logger)) {
+        clearInterval(diagAttachTimer);
+      }
+    }, 2000);
+    if (typeof diagAttachTimer.unref === "function") diagAttachTimer.unref();
+
+    const startupDiagTimer = setTimeout(() => {
+      logStartupDiagnostics(api, logger).catch(() => {});
+    }, 10000);
+    if (typeof startupDiagTimer.unref === "function") startupDiagTimer.unref();
 
     api.listenMqtt((listenErr, event) => {
       attachMqttDiagnostics(api, logger);
@@ -206,5 +254,6 @@ module.exports = {
   loadConfig,
   validateStartupConfig,
   attachMqttDiagnostics,
+  logStartupDiagnostics,
   startBot
 };
