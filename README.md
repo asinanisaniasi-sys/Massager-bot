@@ -1,6 +1,6 @@
-# Messenger Inbox Bot (`sahu-fca` + Gemini)
+# Saidul Messenger Inbox Bot (`sahu-fca` + Gemini)
 
-[SHAHADAT-CHAT-BOT](https://gitlab.com/shahadat-sahu/SHAHADAT-CHAT-BOT.git)-এর গঠন ও ডিজাইন অনুসরণ করে তৈরি একটি **Facebook Messenger Personal Inbox Bot**। এটি শুধুমাত্র ব্যক্তিগত (১-অন-১) ইনবক্সে আসা টেক্সট মেসেজের উত্তর **Gemini API** থেকে সংগ্রহ করে **বাংলায়** পাঠায় এবং গ্রুপ মেসেজসহ অপ্রয়োজনীয় ইভেন্ট উপেক্ষা করে।
+**Saidul** নির্মিত একটি **Facebook Messenger Personal Inbox Bot**। এটি শুধুমাত্র ব্যক্তিগত (১-অন-১) ইনবক্সে আসা টেক্সট মেসেজের উত্তর **Gemini API** থেকে সংগ্রহ করে **বাংলায়** পাঠায় এবং গ্রুপ মেসেজসহ অপ্রয়োজনীয় ইভেন্ট উপেক্ষা করে।
 
 ---
 
@@ -47,7 +47,7 @@
 ├── .gitignore                          # appstate.json, .env, config.json ইত্যাদি বাদ রাখে
 ├── config.example.json                 # নিরাপদ ডিফল্ট কনফিগারেশন উদাহরণ
 ├── Main.js                             # মূল বট এন্ট্রিপয়েন্ট
-├── Sahu.js                             # Main.js প্রসেস সুপারভাইজার/লঞ্চার
+├── Saidul.js                           # Main.js প্রসেস সুপারভাইজার/লঞ্চার
 └── package.json
 ```
 
@@ -99,7 +99,7 @@ npm start
 ```
 অথবা সরাসরি:
 ```bash
-node Sahu.js
+node Saidul.js
 ```
 *(একক প্রসেস হিসেবে চালাতে চাইলে `node Main.js` ব্যবহার করতে পারেন।)*
 

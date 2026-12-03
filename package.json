@@ -1,17 +1,18 @@
 {
-  "name": "messenger-inbox-gemini-bot",
+  "name": "saidul-messenger-inbox-bot",
   "version": "1.0.0",
-  "description": "Facebook Messenger personal inbox bot powered by sahu-fca and Gemini API (Bangla responses), modeled after SHAHADAT-CHAT-BOT",
+  "description": "Facebook Messenger personal inbox bot by Saidul powered by sahu-fca and Gemini API (Bangla responses)",
   "main": "Main.js",
+  "author": "Saidul",
   "engines": {
     "node": ">=22.0.0 <23.0.0",
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "start": "node Sahu.js",
+    "start": "node Saidul.js",
     "bot": "node Main.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check Sahu.js Main.js includes/listen.js includes/handle/handleInboxMessage.js includes/services/gemini.js includes/login/appState.js includes/login/fcaAdapter.js includes/login/login.js includes/login/loginMonitor.js includes/login/loginValidator.js utils/log.js utils/console.js"
+    "check": "node --check Saidul.js Main.js includes/listen.js includes/handle/handleInboxMessage.js includes/services/gemini.js includes/login/appState.js includes/login/fcaAdapter.js includes/login/login.js includes/login/loginMonitor.js includes/login/loginValidator.js utils/log.js utils/console.js"
   },
   "keywords": [
     "messenger",

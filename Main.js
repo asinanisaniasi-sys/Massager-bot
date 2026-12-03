@@ -10,8 +10,8 @@ try {
   } catch (_) {}
 }
 
-const logName = "INBOX-BOT";
-const logNickName = "MESSENGER INBOX BOT";
+const logName = "SAIDUL-INBOX-BOT";
+const logNickName = "SAIDUL INBOX BOT";
 const logger = require("./utils/log")(logName, logNickName);
 const consoleLogger = require("./utils/console");
 const login = require("./includes/login/login");
@@ -81,7 +81,7 @@ function validateStartupConfig() {
 
 function startBot() {
   console.log(
-    chalk.cyan.bold("\n=== Messenger Personal Inbox Bot (sahu-fca + Gemini) ===\n")
+    chalk.cyan.bold("\n=== Saidul Messenger Personal Inbox Bot (sahu-fca + Gemini) ===\n")
   );
 
   if (!validateStartupConfig()) {
