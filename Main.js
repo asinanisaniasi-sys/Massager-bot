@@ -117,9 +117,27 @@ function startBot() {
       }
       if (!event) return;
 
-      Promise.resolve(handleEvent(event)).catch((handlerErr) => {
-        logger("Event handler error: " + logger.redactSecrets(handlerErr), "error");
-      });
+      if (event.type === "ready") {
+        logger.loader("MQTT stream ready and listening for personal inbox messages.");
+        return;
+      }
+
+      Promise.resolve(handleEvent(event))
+        .then((res) => {
+          if (
+            res &&
+            res.ignored &&
+            (event.type === "message" || event.type === "message_reply")
+          ) {
+            logger(
+              `Skipped incoming ${event.type} (reason=${res.reason}, isGroup=${Boolean(event.isGroup)}, hasBody=${Boolean(event.body && String(event.body).trim())})`,
+              "[ FILTER ]"
+            );
+          }
+        })
+        .catch((handlerErr) => {
+          logger("Event handler error: " + logger.redactSecrets(handlerErr), "error");
+        });
     });
   });
 }
