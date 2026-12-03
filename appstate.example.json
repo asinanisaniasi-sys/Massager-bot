@@ -1,0 +1,14 @@
+[
+  {
+    "key": "c_user",
+    "value": "REPLACE_WITH_YOUR_C_USER_COOKIE",
+    "domain": ".facebook.com",
+    "path": "/"
+  },
+  {
+    "key": "xs",
+    "value": "REPLACE_WITH_YOUR_XS_COOKIE",
+    "domain": ".facebook.com",
+    "path": "/"
+  }
+]
