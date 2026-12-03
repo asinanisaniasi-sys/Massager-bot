@@ -122,6 +122,13 @@ function startBot() {
         return;
       }
 
+      if (event.type !== "typ" && event.type !== "presence") {
+        logger(
+          `Incoming event: type=${event.type || "unknown"}, isGroup=${Boolean(event.isGroup)}, hasBody=${Boolean(event.body && String(event.body).trim())}`,
+          "[ MQTT ]"
+        );
+      }
+
       Promise.resolve(handleEvent(event))
         .then((res) => {
           if (
