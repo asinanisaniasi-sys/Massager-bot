@@ -1,0 +1,143 @@
+const { existsSync, readFileSync } = require("fs");
+const { resolve } = require("path");
+const chalk = require("chalk");
+
+try {
+  require("dotenv").config({ quiet: true });
+} catch (_) {
+  try {
+    require("dotenv").config();
+  } catch (_) {}
+}
+
+const logName = "INBOX-BOT";
+const logNickName = "MESSENGER INBOX BOT";
+const logger = require("./utils/log")(logName, logNickName);
+const consoleLogger = require("./utils/console");
+const login = require("./includes/login/login");
+const createListener = require("./includes/listen");
+const { getGeminiModel, getGeminiApiKey } = require("./includes/services/gemini");
+const { getAppStatePath, loadAppStateFromEnv } = require("./includes/login/appState");
+
+consoleLogger.init(logNickName);
+
+function loadConfig() {
+  const localConfigPath = resolve(process.cwd(), "config.json");
+  const exampleConfigPath = resolve(process.cwd(), "config.example.json");
+
+  let base = {};
+  if (existsSync(exampleConfigPath)) {
+    try {
+      base = JSON.parse(readFileSync(exampleConfigPath, "utf8"));
+    } catch (_) {}
+  }
+
+  if (existsSync(localConfigPath)) {
+    try {
+      const local = JSON.parse(readFileSync(localConfigPath, "utf8"));
+      return {
+        ...base,
+        ...local,
+        GEMINI: { ...(base.GEMINI || {}), ...(local.GEMINI || {}) },
+        FCAOption: { ...(base.FCAOption || {}), ...(local.FCAOption || {}) },
+        Login: { ...(base.Login || {}), ...(local.Login || {}) }
+      };
+    } catch (err) {
+      logger("Failed to parse config.json, using defaults: " + err.message, "warn");
+    }
+  }
+
+  return base;
+}
+
+global.client = {
+  mainPath: process.cwd(),
+  api: null
+};
+global.config = loadConfig();
+global.handleListen = null;
+
+function validateStartupConfig() {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    logger("GEMINI_API_KEY environment variable is missing. Set it in .env or GitHub Secrets.", "error");
+    process.exitCode = 1;
+    return false;
+  }
+
+  const appStateFromEnv = loadAppStateFromEnv();
+  const appStatePath = getAppStatePath();
+  if (!appStateFromEnv && !existsSync(appStatePath)) {
+    logger(
+      `Facebook appstate not found at ${appStatePath} and APPSTATE env var is empty. Export FCA-compatible appstate JSON from Lemur Browser extension first.`,
+      "error"
+    );
+    process.exitCode = 1;
+    return false;
+  }
+
+  return true;
+}
+
+function startBot() {
+  console.log(
+    chalk.cyan.bold("\n=== Messenger Personal Inbox Bot (sahu-fca + Gemini) ===\n")
+  );
+
+  if (!validateStartupConfig()) {
+    return;
+  }
+
+  logger.loader(`Using Gemini model: ${getGeminiModel()}`);
+
+  login({}, (err, api) => {
+    if (err) {
+      logger("Login initialization error: " + logger.redactSecrets(err), "error");
+      process.exitCode = 1;
+      return;
+    }
+
+    global.client.api = api;
+
+    const currentUserID =
+      typeof api.getCurrentUserID === "function" ? api.getCurrentUserID() : "Unknown";
+    logger.loader(`Messenger connected (Bot User ID: ${currentUserID})`);
+    logger.loader("Inbox-only mode active: group messages, self messages, duplicates, and empty messages are ignored.");
+
+    const handleEvent = createListener({
+      api,
+      consoleLogger,
+      logger
+    });
+
+    api.listenMqtt((listenErr, event) => {
+      if (listenErr) {
+        logger("MQTT listen error: " + logger.redactSecrets(listenErr), "error");
+        return;
+      }
+      if (!event) return;
+
+      Promise.resolve(handleEvent(event)).catch((handlerErr) => {
+        logger("Event handler error: " + logger.redactSecrets(handlerErr), "error");
+      });
+    });
+  });
+}
+
+process.on("unhandledRejection", (reason) => {
+  logger("Unhandled rejection: " + logger.redactSecrets(reason), "error");
+});
+
+process.on("uncaughtException", (err) => {
+  logger("Uncaught exception: " + logger.redactSecrets(err), "error");
+});
+
+if (require.main === module) {
+  startBot();
+}
+
+module.exports = {
+  loadConfig,
+  validateStartupConfig,
+  startBot
+};
