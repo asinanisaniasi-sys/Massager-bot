@@ -57,17 +57,17 @@ test("replies to personal inbox text messages and passes reply context", async (
   assert.equal(api.sent[0].replyToMessage, "m_1");
 });
 
-test("ignores group messages", async () => {
+test("replies to group messages by default when allowGroup is enabled", async () => {
   const api = createMockApi("999999");
-  let geminiCalled = 0;
+  const prompts = [];
   const handler = createInboxMessageHandler({
     api,
     consoleLogger: silentConsole,
     logger: silentLogger,
     geminiService: {
-      generateReply: async () => {
-        geminiCalled++;
-        return "উত্তর";
+      generateReply: async (text) => {
+        prompts.push(text);
+        return `গ্রুপ উত্তর: ${text}`;
       }
     }
   });
@@ -95,10 +95,73 @@ test("ignores group messages", async () => {
     }
   });
 
+  assert.equal(r1.ok, true);
+  assert.equal(r1.isGroup, true);
+  assert.equal(r2.ok, true);
+  assert.equal(r2.isGroup, true);
+  assert.deepEqual(prompts, ["Hi group", "Hi 3-person group"]);
+  assert.equal(api.sent.length, 2);
+  assert.equal(api.sent[0].threadID, "888888888888");
+  assert.equal(api.sent[0].replyToMessage, "g_1");
+  assert.equal(api.sent[1].threadID, "777777777777");
+  assert.equal(api.sent[1].replyToMessage, "g_2");
+});
+
+test("ignores group messages when allowGroup is false and inbox when allowInbox is false", async () => {
+  const api = createMockApi("999999");
+  let geminiCalled = 0;
+  const noGroupHandler = createInboxMessageHandler({
+    api,
+    consoleLogger: silentConsole,
+    logger: silentLogger,
+    allowGroup: false,
+    geminiService: {
+      generateReply: async () => {
+        geminiCalled++;
+        return "উত্তর";
+      }
+    }
+  });
+
+  const r1 = await noGroupHandler({
+    event: {
+      type: "message",
+      threadID: "888888888888",
+      senderID: "111222",
+      messageID: "g_disabled_1",
+      body: "Hi group",
+      isGroup: true
+    }
+  });
+
+  const noInboxHandler = createInboxMessageHandler({
+    api,
+    consoleLogger: silentConsole,
+    logger: silentLogger,
+    allowInbox: false,
+    geminiService: {
+      generateReply: async () => {
+        geminiCalled++;
+        return "উত্তর";
+      }
+    }
+  });
+
+  const r2 = await noInboxHandler({
+    event: {
+      type: "message",
+      threadID: "111222",
+      senderID: "111222",
+      messageID: "i_disabled_1",
+      body: "Hi inbox",
+      isGroup: false
+    }
+  });
+
   assert.equal(r1.ignored, true);
   assert.equal(r1.reason, "group");
   assert.equal(r2.ignored, true);
-  assert.equal(r2.reason, "group");
+  assert.equal(r2.reason, "inbox_disabled");
   assert.equal(geminiCalled, 0);
   assert.equal(api.sent.length, 0);
 });

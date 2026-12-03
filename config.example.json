@@ -3,6 +3,8 @@
   "Author": "Saidul",
   "version": "1.0.0",
   "APPSTATEPATH": "appstate.json",
+  "allowInbox": true,
+  "allowGroup": true,
   "GEMINI": {
     "defaultModel": "gemini-3.5-flash-lite",
     "timeoutMs": 30000,
