@@ -82,6 +82,14 @@ test("detects missing c_user or xs session cookies", () => {
   const check = hasSessionCookies(incomplete);
   assert.equal(check.ok, false);
   assert.deepEqual(check.missing, ["c_user", "xs"]);
+
+  const placeholder = [
+    { key: "c_user", value: "REPLACE_WITH_YOUR_C_USER_COOKIE" },
+    { key: "xs", value: "REPLACE_WITH_YOUR_XS_COOKIE" }
+  ];
+  const placeholderCheck = hasSessionCookies(placeholder);
+  assert.equal(placeholderCheck.ok, false);
+  assert.deepEqual(placeholderCheck.missing, ["c_user", "xs"]);
 });
 
 test("loads appstate JSON from disk file when APPSTATE env is unset", () => {
