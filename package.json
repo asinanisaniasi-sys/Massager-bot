@@ -11,8 +11,9 @@
   "scripts": {
     "start": "node Saidul.js",
     "bot": "node Main.js",
+    "doctor": "node scripts/doctor.js",
     "test": "node --test test/*.test.js",
-    "check": "node --check Saidul.js Main.js includes/listen.js includes/handle/handleInboxMessage.js includes/services/gemini.js includes/login/appState.js includes/login/fcaAdapter.js includes/login/login.js includes/login/loginMonitor.js includes/login/loginValidator.js utils/log.js utils/console.js"
+    "check": "node --check Saidul.js Main.js scripts/doctor.js includes/listen.js includes/handle/handleInboxMessage.js includes/services/gemini.js includes/login/appState.js includes/login/fcaAdapter.js includes/login/login.js includes/login/loginMonitor.js includes/login/loginValidator.js utils/log.js utils/console.js"
   },
   "keywords": [
     "messenger",

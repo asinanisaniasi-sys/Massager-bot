@@ -162,12 +162,17 @@ function hasSessionCookies(appState) {
   if (!Array.isArray(appState)) {
     return { ok: false, missing: REQUIRED_COOKIES.slice() };
   }
-  const keys = new Set(
-    appState
-      .map((c) => c && String(c.key || c.name || "").trim())
-      .filter(Boolean)
-  );
-  const missing = REQUIRED_COOKIES.filter((k) => !keys.has(k));
+  const cookieMap = new Map();
+  for (const c of appState) {
+    if (!c) continue;
+    const key = String(c.key || c.name || "").trim();
+    const val = c.value === undefined || c.value === null ? "" : String(c.value).trim();
+    if (key) cookieMap.set(key, val);
+  }
+  const missing = REQUIRED_COOKIES.filter((k) => {
+    const val = cookieMap.get(k);
+    return !val || /^REPLACE_WITH_/i.test(val);
+  });
   return { ok: missing.length === 0, missing };
 }
 

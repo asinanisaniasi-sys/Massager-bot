@@ -66,14 +66,14 @@ jobs:
       - name: Verify required GitHub Secrets without exposing values
         env:
           HAS_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
-          HAS_APPSTATE: ${{ secrets.APPSTATE != '' || secrets.APPSTATE_BASE64 != '' }}
+          HAS_APPSTATE: ${{ secrets.APPSTATE != '' || secrets.APPSTATE_BASE64 != '' || secrets.FB_APPSTATE != '' }}
         run: |
           if [ "$HAS_GEMINI_KEY" != "true" ]; then
             echo "::error::GEMINI_API_KEY secret is not configured in repository Secrets."
             exit 1
           fi
           if [ "$HAS_APPSTATE" != "true" ]; then
-            echo "::error::APPSTATE (or APPSTATE_BASE64) secret is not configured in repository Secrets."
+            echo "::error::APPSTATE (or APPSTATE_BASE64 / FB_APPSTATE) secret is not configured in repository Secrets."
             exit 1
           fi
           echo "Required secrets are present (values masked)."
@@ -84,4 +84,5 @@ jobs:
           GEMINI_MODEL: ${{ inputs.gemini_model || vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           APPSTATE: ${{ secrets.APPSTATE }}
           APPSTATE_BASE64: ${{ secrets.APPSTATE_BASE64 }}
+          FB_APPSTATE: ${{ secrets.FB_APPSTATE }}
         run: npm start

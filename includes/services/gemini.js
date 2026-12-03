@@ -147,7 +147,11 @@ async function generateReply(question, options = {}) {
       data && data.error && data.error.message
         ? data.error.message
         : `HTTP ${response.status}`;
-    throw new Error(`Gemini API error (${response.status}): ${apiErrMsg}`);
+    const hint =
+      response.status === 404
+        ? ` (Hint: Set GEMINI_MODEL to an available model ID such as gemini-2.5-flash or gemini-2.5-flash-lite if '${model}' is unavailable for your API key)`
+        : "";
+    throw new Error(`Gemini API error (${response.status}): ${apiErrMsg}${hint}`);
   }
 
   if (data && data.promptFeedback && data.promptFeedback.blockReason) {

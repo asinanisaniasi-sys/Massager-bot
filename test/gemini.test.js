@@ -97,6 +97,19 @@ test("throws error on non-OK API response or blocked output", async () => {
         apiKey: "AIzaFakeKeyForUnitTestsOnly1234567890",
         fetchImpl: async () => ({
           ok: false,
+          status: 404,
+          json: async () => ({ error: { message: "Model not found" } })
+        })
+      }),
+    /GEMINI_MODEL/
+  );
+
+  await assert.rejects(
+    () =>
+      generateReply("test", {
+        apiKey: "AIzaFakeKeyForUnitTestsOnly1234567890",
+        fetchImpl: async () => ({
+          ok: false,
           status: 503,
           json: async () => ({ error: { message: "Service unavailable" } })
         })
