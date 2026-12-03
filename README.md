@@ -45,6 +45,7 @@
 ├── test/                               # Node 22 built-in offline unit tests
 ├── .env.example                        # Environment variable টেমপ্লেট
 ├── .gitignore                          # appstate.json, .env, config.json ইত্যাদি বাদ রাখে
+├── appstate.example.json               # নিরাপদ appstate টেমপ্লেট (এতে আসল কুকি দেবেন না)
 ├── config.example.json                 # নিরাপদ ডিফল্ট কনফিগারেশন উদাহরণ
 ├── Main.js                             # মূল বট এন্ট্রিপয়েন্ট
 ├── Saidul.js                           # Main.js প্রসেস সুপারভাইজার/লঞ্চার
@@ -113,7 +114,7 @@ node Saidul.js
    - **Cookie-Editor** (JSON ফরম্যাটে `{ name, value }` export করে — এই বট উভয় ফরম্যাট স্বয়ংক্রিয়ভাবে গ্রহণ করে)।
 3. Lemur Browser-এ Facebook (`https://www.facebook.com`)-এ আপনার বট অ্যাকাউন্টে লগইন করুন।
 4. Extension ওপেন করে **Export / Copy JSON** নির্বাচন করুন। নিশ্চিত করুন এক্সপোর্ট করা JSON অ্যারেতে অন্তত **`c_user`** এবং **`xs`** কুকি রয়েছে।
-5. প্রজেক্টের রুট ডিরেক্টরিতে `appstate.json` নামে ফাইল তৈরি করে ওই JSON পেস্ট করুন (অথবা GitHub Actions-এর জন্য Base64 করে `APPSTATE` Secret-এ রাখুন)।
+5. প্রজেক্টের রুট ডিরেক্টরিতে `appstate.example.json` দেখে `appstate.json` নামে ফাইল তৈরি করে ওই JSON পেস্ট করুন (অথবা GitHub Actions-এর জন্য `APPSTATE` Secret-এ রাখুন)। **কখনোই আসল `appstate.json` GitHub-এ upload বা commit করবেন না।**
 6. নিশ্চিত করুন `appstate.json` ফাইলের পারমিশন সীমিত (`chmod 600 appstate.json`) এবং এটি `.gitignore`-এ আছে।
 
 ---

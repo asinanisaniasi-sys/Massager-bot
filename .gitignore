@@ -8,6 +8,7 @@ appstate*.json.*
 appstate.json.bak
 appstate.json.tmp
 *.appstate.json
+!appstate.example.json
 config.json
 SahuFcaConfig.json
 config.json.temp
