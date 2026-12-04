@@ -1,4 +1,13 @@
+const fs = require("fs");
 const defaultGeminiService = require("../services/gemini");
+const defaultVideoDownloader = require("../services/videoDownloader");
+const {
+  createMoodStore,
+  formatMoodListMessage,
+  buildOwnerIdentityMessage,
+  parseBotCommand,
+  MOODS
+} = require("../services/moods");
 const defaultConsoleLogger = require("../../utils/console");
 const defaultLogger = require("../../utils/log");
 
@@ -87,6 +96,37 @@ function sendMessageAsync(api, message, threadID, replyToMessageID) {
   });
 }
 
+async function reactToMessageSafely(api, emoji, messageID, threadID) {
+  if (!api || !messageID || !emoji) return false;
+  try {
+    if (typeof api.setMessageReaction === "function") {
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          resolve();
+        };
+        try {
+          const maybePromise = api.setMessageReaction(emoji, messageID, finish);
+          if (maybePromise && typeof maybePromise.then === "function") {
+            maybePromise.then(finish, finish);
+          }
+        } catch (_) {
+          finish();
+        }
+      });
+      return true;
+    }
+
+    if (typeof api.setMessageReactionMqtt === "function" && threadID) {
+      await api.setMessageReactionMqtt(emoji, messageID, threadID);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function resolveBooleanFlag(explicitValue, envName, configKey, fallback = true) {
   if (typeof explicitValue === "boolean") return explicitValue;
 
@@ -107,18 +147,22 @@ function resolveBooleanFlag(explicitValue, envName, configKey, fallback = true) 
 function createInboxMessageHandler({
   api,
   geminiService = defaultGeminiService,
+  videoDownloader = defaultVideoDownloader,
+  moodStore = createMoodStore(),
   consoleLogger = defaultConsoleLogger,
   logger = defaultLogger,
   dedupeTtlMs = DEFAULT_DEDUPE_TTL_MS,
   dedupeMaxSize = DEFAULT_DEDUPE_MAX_SIZE,
   allowGroup,
-  allowInbox
+  allowInbox,
+  autoReact
 } = {}) {
   const processedMessageIDs = new Map();
   const threadQueues = new Map();
   let lastSweepAt = Date.now();
   const groupEnabled = resolveBooleanFlag(allowGroup, "ALLOW_GROUP", "allowGroup", true);
   const inboxEnabled = resolveBooleanFlag(allowInbox, "ALLOW_INBOX", "allowInbox", true);
+  const reactEnabled = resolveBooleanFlag(autoReact, "AUTO_REACT", "autoReact", true);
 
   function getMessageDedupeKey(event) {
     if (event && event.messageID) return "msg|" + String(event.messageID);
@@ -170,6 +214,107 @@ function createInboxMessageHandler({
     return next;
   }
 
+  async function sendTextReply(text, threadID, replyToMessageID, scopeLabel) {
+    const chunks = splitMessageChunks(text);
+    for (let i = 0; i < chunks.length; i++) {
+      await sendMessageAsync(
+        api,
+        chunks[i],
+        threadID,
+        i === 0 ? replyToMessageID : undefined
+      );
+    }
+
+    if (typeof logger === "function") {
+      logger(`Reply sent to ${scopeLabel} thread ${threadID} (${chunks.length} chunk(s)).`, "[ REPLY ]");
+    }
+    return chunks.length;
+  }
+
+  async function handleVideoDownload(url, threadID, replyToMessageID, scopeLabel) {
+    if (!url) {
+      await sendTextReply(
+        "🎬 ভিডিও ডাউনলোড করতে সোশ্যাল মিডিয়ার ভিডিও লিংক দিন। উদাহরণ: `/dl https://www.tiktok.com/...`",
+        threadID,
+        replyToMessageID,
+        scopeLabel
+      );
+      return { ok: false, threadID, command: "download", reason: "missing_url" };
+    }
+
+    let downloaded = null;
+    let attachmentStream = null;
+    try {
+      downloaded = await videoDownloader.downloadSocialVideo(url);
+      const caption = downloaded.title
+        ? `🎬 ভিডিও ডাউনলোড সম্পন্ন (${downloaded.source}):\n${downloaded.title}`
+        : `🎬 আপনার ভিডিও ডাউনলোড সম্পন্ন হয়েছে!`;
+
+      attachmentStream = fs.createReadStream(downloaded.filePath);
+      attachmentStream.on("error", () => {});
+      await sendMessageAsync(
+        api,
+        {
+          body: caption,
+          attachment: attachmentStream
+        },
+        threadID,
+        replyToMessageID
+      );
+
+      if (typeof logger === "function") {
+        logger(`Video attachment sent to ${scopeLabel} thread ${threadID} (${downloaded.source}).`, "[ VIDEO ]");
+      }
+
+      return { ok: true, threadID, command: "download", source: downloaded.source };
+    } catch (err) {
+      if (err && err.code === "VIDEO_TOO_LARGE" && err.directUrl) {
+        await sendTextReply(
+          `📦 ভিডিওটি ২৪ MB-এর চেয়ে বড় হওয়ায় Messenger-এ সরাসরি পাঠানো যায়নি।\n⬇️ সরাসরি ডাউনলোড লিংক:\n${err.directUrl}`,
+          threadID,
+          replyToMessageID,
+          scopeLabel
+        );
+        return { ok: true, threadID, command: "download", oversized: true };
+      }
+
+      const msg = err && err.message ? err.message : String(err);
+      if (typeof logger === "function") {
+        logger(`Video download failed for ${threadID}: ${msg}`, "warn");
+      }
+
+      await sendTextReply(
+        "দুঃখিত, এই লিংক থেকে ভিডিওটি ডাউনলোড করা যায়নি। লিংকটি পাবলিক ভিডিও কি না যাচাই করে আবার চেষ্টা করুন।",
+        threadID,
+        replyToMessageID,
+        scopeLabel
+      );
+      return { ok: false, threadID, command: "download", error: msg };
+    } finally {
+      const cleanupFn = downloaded && typeof downloaded.cleanup === "function"
+        ? downloaded.cleanup
+        : null;
+      if (attachmentStream && !attachmentStream.closed) {
+        await new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (cleanupFn) cleanupFn();
+            resolve();
+          };
+          attachmentStream.once("close", finish);
+          if (typeof attachmentStream.destroy === "function" && !attachmentStream.destroyed) {
+            attachmentStream.destroy();
+          }
+          setTimeout(finish, 200).unref?.();
+        });
+      } else if (cleanupFn) {
+        cleanupFn();
+      }
+    }
+  }
+
   return async function handleInboxMessage({ event }) {
     if (!event || (event.type !== "message" && event.type !== "message_reply")) {
       return { ignored: true, reason: "unsupported_type" };
@@ -215,6 +360,14 @@ function createInboxMessageHandler({
       event.messageReply && typeof event.messageReply.body === "string"
         ? event.messageReply.body
         : "";
+    const scopeLabel = groupMsg ? "group" : "inbox";
+
+    // Auto-react to incoming user messages without blocking queue processing
+    if (reactEnabled && replyToMessageID) {
+      const currentMood = moodStore.getMood(threadID);
+      const reactionEmoji = currentMood.reaction || MOODS.normal.reaction;
+      reactToMessageSafely(api, reactionEmoji, replyToMessageID, threadID).catch(() => {});
+    }
 
     return enqueueForThread(threadID, async () => {
       if (consoleLogger && typeof consoleLogger.log === "function") {
@@ -226,27 +379,98 @@ function createInboxMessageHandler({
         });
       }
 
+      const command = parseBotCommand(bodyText);
+
+      // 1. Custom Mood commands (/mood, !mood, মুড ...)
+      if (command && command.type === "mood") {
+        const arg = command.arg;
+        if (!arg || /^(list|help|show|status|সব|লিস্ট)$/i.test(arg)) {
+          const listMsg = formatMoodListMessage(moodStore.getMoodKey(threadID));
+          await sendTextReply(listMsg, threadID, replyToMessageID, scopeLabel);
+          return { ok: true, threadID, isGroup: groupMsg, command: "mood_list" };
+        }
+
+        const updatedMood = moodStore.setMood(threadID, arg);
+        if (!updatedMood) {
+          const invalidMsg =
+            `"${arg}" নামে কোনো মুড পাওয়া যায়নি।\n\n` +
+            formatMoodListMessage(moodStore.getMoodKey(threadID));
+          await sendTextReply(invalidMsg, threadID, replyToMessageID, scopeLabel);
+          return { ok: false, threadID, isGroup: groupMsg, command: "mood_invalid" };
+        }
+
+        await sendTextReply(updatedMood.confirmReply, threadID, replyToMessageID, scopeLabel);
+        return {
+          ok: true,
+          threadID,
+          isGroup: groupMsg,
+          command: "mood_set",
+          mood: updatedMood.key
+        };
+      }
+
+      // 2. Owner & Bot Identity query
+      if (command && command.type === "owner") {
+        const identityMsg = buildOwnerIdentityMessage();
+        await sendTextReply(identityMsg, threadID, replyToMessageID, scopeLabel);
+        return { ok: true, threadID, isGroup: groupMsg, command: "owner" };
+      }
+
+      // 3. Video Downloader (/dl <url> or standalone supported social media URL)
+      const detectedUrl =
+        command && command.type === "download"
+          ? videoDownloader.extractSocialVideoUrl(command.arg)
+          : videoDownloader.extractSocialVideoUrl(bodyText);
+
+      if ((command && command.type === "download") || detectedUrl) {
+        return handleVideoDownload(detectedUrl, threadID, replyToMessageID, scopeLabel);
+      }
+
+      const activeMoodKey = moodStore.getMoodKey(threadID);
+
       try {
-        const replyText = await geminiService.generateReply(bodyText, {
-          replyToText
-        });
-        const chunks = splitMessageChunks(replyText);
+        // 4. Mood-aware Translation / Style Transfer (/tr <lang> <text>)
+        if (command && command.type === "translate") {
+          const sourceText = command.text || replyToText;
+          if (!sourceText) {
+            await sendTextReply(
+              "অনুবাদ করার জন্য টেক্সট দিন অথবা কোনো মেসেজে রিপ্লাই দিয়ে লিখুন: `/tr en <টেক্সট>` বা `/tr bn <টেক্সট>`",
+              threadID,
+              replyToMessageID,
+              scopeLabel
+            );
+            return { ok: false, threadID, isGroup: groupMsg, command: "translate", reason: "empty_text" };
+          }
 
-        for (let i = 0; i < chunks.length; i++) {
-          await sendMessageAsync(
-            api,
-            chunks[i],
+          const translateFn =
+            typeof geminiService.translateInMood === "function"
+              ? geminiService.translateInMood
+              : (txt, lang, opts) =>
+                  geminiService.generateReply(`Translate to ${lang}: ${txt}`, opts);
+
+          const translatedReply = await translateFn(sourceText, command.targetLanguage, {
+            moodKey: activeMoodKey,
+            replyToText
+          });
+          await sendTextReply(translatedReply, threadID, replyToMessageID, scopeLabel);
+          return {
+            ok: true,
             threadID,
-            i === 0 ? replyToMessageID : undefined
-          );
+            isGroup: groupMsg,
+            command: "translate",
+            mood: activeMoodKey,
+            reply: translatedReply
+          };
         }
 
-        if (typeof logger === "function") {
-          const scopeLabel = groupMsg ? "group" : "inbox";
-          logger(`Reply sent to ${scopeLabel} thread ${threadID} (${chunks.length} chunk(s)).`, "[ REPLY ]");
-        }
+        // 5. Default Gemini reply in the thread's active mood
+        const replyText = await geminiService.generateReply(bodyText, {
+          replyToText,
+          moodKey: activeMoodKey
+        });
+        await sendTextReply(replyText, threadID, replyToMessageID, scopeLabel);
 
-        return { ok: true, threadID, isGroup: groupMsg, reply: replyText };
+        return { ok: true, threadID, isGroup: groupMsg, mood: activeMoodKey, reply: replyText };
       } catch (err) {
         const errMsg = err && err.message ? err.message : String(err);
         if (typeof logger === "function") {
@@ -275,6 +499,3 @@ function createInboxMessageHandler({
 
 module.exports = createInboxMessageHandler;
 module.exports.isGroupMessage = isGroupMessage;
-module.exports.isSelfMessage = isSelfMessage;
-module.exports.splitMessageChunks = splitMessageChunks;
-module.exports.sendMessageAsync = sendMessageAsync;

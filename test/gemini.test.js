@@ -69,7 +69,7 @@ test("sends Gemini request with x-goog-api-key header and returns reply", async 
     assert.equal(capturedUrl.includes("AIza"), false);
 
     const parsedBody = JSON.parse(capturedOptions.body);
-    assert.equal(parsedBody.system_instruction.parts[0].text, SYSTEM_INSTRUCTION);
+    assert.ok(parsedBody.system_instruction.parts[0].text.startsWith(SYSTEM_INSTRUCTION));
     assert.match(parsedBody.contents[0].parts[0].text, /ভূগোল প্রশ্ন/);
     assert.match(parsedBody.contents[0].parts[0].text, /What is the capital of Bangladesh\?/);
   } finally {
