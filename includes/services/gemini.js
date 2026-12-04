@@ -1,3 +1,5 @@
+const { MOODS, resolveMood, getBotInfo } = require("./moods");
+
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_TIMEOUT_MS = 30000;
 const DEFAULT_ERROR_MESSAGE =
@@ -10,6 +12,29 @@ const SYSTEM_INSTRUCTION = [
   "২. কোনো তথ্য সম্পর্কে তুমি নিশ্চিত না হলে, তথ্য অসম্পূর্ণ হলে বা উত্তর জানা না থাকলে কখনো অনুমান করে ভুল তথ্য দেবে না; স্পষ্টভাবে বাংলায় জানাবে যে বিষয়টি সম্পর্কে তুমি নিশ্চিত নও।",
   "৩. উত্তর স্পষ্ট, প্রাসঙ্গিক ও Messenger ইনবক্সে পড়ার উপযোগী রাখবে।"
 ].join("\n");
+
+function buildSystemInstruction({ moodKey = "normal", isTranslation = false } = {}) {
+  const mood = resolveMood(moodKey) || MOODS.normal;
+  const { botName, ownerName, website } = getBotInfo();
+
+  const lines = [
+    SYSTEM_INSTRUCTION,
+    `৪. বটের পরিচয়: তোমার নাম ${botName}, তোমার ওনার/নির্মাতা হলেন ${ownerName}, এবং ওয়েবসাইট হলো ${website} । কেউ তোমার বা তোমার ওনার/মালিক সম্পর্কে জানতে চাইলে এই পরিচয় স্পষ্টভাবে বাংলায় দেবে।`,
+    `৫. সক্রিয় মুড (${mood.label}): ${mood.instruction}`
+  ];
+
+  if (isTranslation) {
+    lines.push(
+      `৬. অনুবাদ/ট্রান্সফার নিয়ম: ব্যবহারকারীর দেওয়া টেক্সটটি কাঙ্ক্ষিত ভাষায় অনুবাদ বা ট্রান্সফার করবে এবং সেটি অবশ্যই বর্তমান "${mood.label}" মুডের ভঙ্গি, আবেগ ও স্টাইল বজায় রেখে করবে। মূল অনুবাদটির পাশাপাশি ছোট পরিচিতি/ব্যাখ্যা বাংলায় দেবে।`
+    );
+  } else {
+    lines.push(
+      `৬. যদি ব্যবহারকারী কোনো লেখা অনুবাদ (translate) বা ট্রান্সফার করতে চায়, তাহলে অবশ্যই বর্তমান "${mood.label}" মুডের ভঙ্গি ও আবেগ বজায় রেখে অনুবাদ/ট্রান্সফার করবে।`
+    );
+  }
+
+  return lines.join("\n");
+}
 
 function getGeminiModel(overrideModel) {
   const envModel = process.env.GEMINI_MODEL && String(process.env.GEMINI_MODEL).trim();
@@ -103,9 +128,16 @@ async function generateReply(question, options = {}) {
           ? global.config.GEMINI.temperature
           : 0.4);
 
+  const systemInstructionText =
+    options.systemInstruction ||
+    buildSystemInstruction({
+      moodKey: options.moodKey || "normal",
+      isTranslation: Boolean(options.isTranslation)
+    });
+
   const requestBody = {
     system_instruction: {
-      parts: [{ text: SYSTEM_INSTRUCTION }]
+      parts: [{ text: systemInstructionText }]
     },
     contents: [
       {
@@ -166,15 +198,38 @@ async function generateReply(question, options = {}) {
   return replyText;
 }
 
+async function translateInMood(text, targetLanguage = "bn", options = {}) {
+  const cleanText = String(text || "").trim();
+  if (!cleanText) {
+    throw new Error("Translation text is empty.");
+  }
+
+  const mood = resolveMood(options.moodKey || "normal") || MOODS.normal;
+  const target = String(targetLanguage || "bn").trim() || "bn";
+  const prompt = [
+    `নিচের লেখাটি "${target}" ভাষায় অনুবাদ ও স্টাইল-ট্রান্সফার করো।`,
+    `অবশ্যই বর্তমান "${mood.label}" মুডের টোন ও অনুভূতি ধরে রেখে অনুবাদ করবে।`,
+    `লেখা: ${cleanText}`
+  ].join("\n");
+
+  return generateReply(prompt, {
+    ...options,
+    moodKey: mood.key,
+    isTranslation: true
+  });
+}
+
 module.exports = {
   DEFAULT_MODEL,
   DEFAULT_TIMEOUT_MS,
   DEFAULT_ERROR_MESSAGE,
   SYSTEM_INSTRUCTION,
+  buildSystemInstruction,
   getGeminiModel,
   getGeminiApiKey,
   getFallbackErrorMessage,
   buildUserPrompt,
   extractCandidateText,
-  generateReply
+  generateReply,
+  translateInMood
 };

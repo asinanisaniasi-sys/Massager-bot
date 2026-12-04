@@ -63,6 +63,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install yt-dlp for social video downloader (best effort)
+        run: |
+          python3 -m pip install --user -U yt-dlp || true
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Verify required GitHub Secrets without exposing values
         env:
           HAS_GEMINI_KEY: ${{ secrets.GEMINI_API_KEY != '' }}

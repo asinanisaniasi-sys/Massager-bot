@@ -1,4 +1,6 @@
 const createInboxMessageHandler = require("./handle/handleInboxMessage");
+const createGroupEventHandler = require("./handle/handleEvent");
+const { createMoodStore } = require("./services/moods");
 
 const EVENT_DEDUPE_TTL = 10 * 60 * 1000;
 const EVENT_DEDUPE_MAX = 5000;
@@ -22,7 +24,7 @@ function getEventDedupeKey(event) {
     case "event":
       return event.logMessageId
         ? event.type + "|" + event.logMessageId
-        : null;
+        : (event.messageID ? event.type + "|" + event.messageID : null);
 
     default:
       return null;
@@ -32,20 +34,32 @@ function getEventDedupeKey(event) {
 module.exports = function createListener({
   api,
   geminiService,
+  videoDownloader,
+  moodStore = createMoodStore(),
   consoleLogger,
   logger,
   dedupeTtlMs = EVENT_DEDUPE_TTL,
   dedupeMaxSize = EVENT_DEDUPE_MAX,
   allowGroup,
-  allowInbox
+  allowInbox,
+  autoReact
 } = {}) {
   const handleInboxMessage = createInboxMessageHandler({
     api,
     geminiService,
+    videoDownloader,
+    moodStore,
     consoleLogger,
     logger,
     allowGroup,
-    allowInbox
+    allowInbox,
+    autoReact
+  });
+
+  const handleGroupEvent = createGroupEventHandler({
+    api,
+    logger,
+    allowGroup: allowGroup !== false
   });
 
   const processedEventIDs = new Map();
@@ -90,6 +104,9 @@ module.exports = function createListener({
       case "message":
       case "message_reply":
         return handleInboxMessage({ event });
+
+      case "event":
+        return handleGroupEvent({ event });
 
       default:
         return { ignored: true, reason: "non_message_event" };

@@ -167,9 +167,11 @@ function parseBooleanEnv(envName, fallback) {
 function getChatModeFlags(cfg = global.config || {}) {
   const configInbox = typeof cfg.allowInbox === "boolean" ? cfg.allowInbox : true;
   const configGroup = typeof cfg.allowGroup === "boolean" ? cfg.allowGroup : true;
+  const configReact = typeof cfg.autoReact === "boolean" ? cfg.autoReact : true;
   return {
     allowInbox: parseBooleanEnv("ALLOW_INBOX", configInbox),
-    allowGroup: parseBooleanEnv("ALLOW_GROUP", configGroup)
+    allowGroup: parseBooleanEnv("ALLOW_GROUP", configGroup),
+    autoReact: parseBooleanEnv("AUTO_REACT", configReact)
   };
 }
 
@@ -195,10 +197,10 @@ function startBot() {
 
     const currentUserID =
       typeof api.getCurrentUserID === "function" ? api.getCurrentUserID() : "Unknown";
-    const { allowInbox, allowGroup } = getChatModeFlags(global.config);
+    const { allowInbox, allowGroup, autoReact } = getChatModeFlags(global.config);
     logger.loader(`Messenger connected (Bot User ID: ${currentUserID})`);
     logger.loader(
-      `Chat modes -> Inbox: ${allowInbox ? "ON" : "OFF"}, Group: ${allowGroup ? "ON" : "OFF"} (self, duplicate, and empty messages are ignored)`
+      `Chat modes -> Inbox: ${allowInbox ? "ON" : "OFF"}, Group: ${allowGroup ? "ON" : "OFF"}, AutoReact: ${autoReact ? "ON" : "OFF"} (self, duplicate, and empty messages are ignored)`
     );
 
     const handleEvent = createListener({
@@ -206,7 +208,8 @@ function startBot() {
       consoleLogger,
       logger,
       allowInbox,
-      allowGroup
+      allowGroup,
+      autoReact
     });
 
     const diagAttachTimer = setInterval(() => {
